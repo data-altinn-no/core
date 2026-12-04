@@ -335,6 +335,67 @@ namespace Dan.Core.UnitTest.Services
             Assert.IsTrue(errorList.Count == 3);
         }
 
+        // A synthetic test number (the month is 81), not a real national identity number
+        private const string PersonNumber = "06815298657";
+        private const string MaskedPersonNumber = "068152*****";
+        private const string OrganizationNumber = "991825827";
+
+        [TestMethod]
+        public async Task PartyTypeRequirement_MasksAnIdentityNumberInTheError()
+        {
+            var authRequest = GetAuthRequest(subject: PersonNumber, requestor: PersonNumber);
+            var reqs = new Dictionary<string, List<Requirement>>()
+            {
+                {
+                    "ec1", new List<Requirement>
+                    {
+                        GetPartyTypeRequirements(AccreditationPartyTypes.Subject, PartyTypeConstraint.PublicAgency, PartyTypeConstraint.PrivateEnterprise),
+                        GetPartyTypeRequirements(AccreditationPartyTypes.Requestor, PartyTypeConstraint.PublicAgency, PartyTypeConstraint.PrivateEnterprise)
+                    }
+                }
+            };
+
+            var svc = new RequirementValidationService(_mockAltinnServiceOwnerApiService, _mockEntityRegistryService, _mockRequestContextService);
+            var errorList = await svc.ValidateRequirements(reqs, authRequest);
+
+            errorList.Should().HaveCount(2).And.OnlyContain(error => error.Contains(MaskedPersonNumber) && !error.Contains(PersonNumber));
+        }
+
+        [TestMethod]
+        public async Task AccreditationPartyRequirement_MasksAnIdentityNumberInTheError()
+        {
+            var authRequest = GetAuthRequest(subject: PersonNumber, requestor: OrganizationNumber);
+            var reqs = new Dictionary<string, List<Requirement>>()
+            {
+                { "ec1", new List<Requirement>() { GetAccreditationPartyRequirement(AccreditationPartyRequirementType.RequestorAndSubjectAreEqual) } }
+            };
+
+            var svc = new RequirementValidationService(_mockAltinnServiceOwnerApiService, _mockEntityRegistryService, _mockRequestContextService);
+            var errorList = await svc.ValidateRequirements(reqs, authRequest);
+
+            var error = errorList.Should().ContainSingle().Subject;
+            error.Should().Contain(MaskedPersonNumber).And.Contain(OrganizationNumber).And.NotContain(PersonNumber);
+        }
+
+        [TestMethod]
+        public async Task AltinnRoleRequirement_MasksAnIdentityNumberInTheError()
+        {
+            A.CallTo(() => _mockAltinnServiceOwnerApiService.VerifyAltinnRole(A<string>._, A<string>._, A<string>._))
+                .Returns(Task.FromResult(false));
+
+            var authRequest = GetAuthRequest(subject: PersonNumber, requestor: OrganizationNumber);
+            var reqs = new Dictionary<string, List<Requirement>>()
+            {
+                { "ec1", new List<Requirement>() { GetAltinnRoleRequirement(AccreditationPartyTypes.Subject, AccreditationPartyTypes.Requestor, "UTINN") } }
+            };
+
+            var svc = new RequirementValidationService(_mockAltinnServiceOwnerApiService, _mockEntityRegistryService, _mockRequestContextService);
+            var errorList = await svc.ValidateRequirements(reqs, authRequest);
+
+            var error = errorList.Should().ContainSingle().Subject;
+            error.Should().Contain(MaskedPersonNumber).And.Contain(OrganizationNumber).And.NotContain(PersonNumber);
+        }
+
         [TestMethod]
         public async Task SoftRequirementTest()
         {
@@ -531,6 +592,37 @@ namespace Dan.Core.UnitTest.Services
             var svc = new RequirementValidationService(_mockAltinnServiceOwnerApiService, _mockEntityRegistryService, _mockRequestContextService);
             var errorList = await svc.ValidateRequirements(reqs, authRequest);
             Assert.IsTrue(errorList.Count == 1);
+        }
+
+        [TestMethod]
+        [DataRow(FailureAction.Deny)]
+        [DataRow(FailureAction.Skip)]
+        public async Task LegalBasisTest_IsNotCheckedAtHarvest(FailureAction failureAction)
+        {
+            // The harvest request is built from the accreditation, which does not hold the legal basis
+            var authRequest = GetAuthRequest("bjorn", "requestor");
+            authRequest.LegalBasisList = null;
+            authRequest.FromEvidenceHarvester = true;
+
+            var reqs = new Dictionary<string, List<Requirement>>()
+            {
+                {
+                    "ec1", new List<Requirement>
+                    {
+                        new LegalBasisRequirement()
+                        {
+                            ValidLegalBasisTypes = LegalBasisType.Cpv,
+                            FailureAction = failureAction
+                        }
+                    }
+                }
+            };
+
+            var svc = new RequirementValidationService(_mockAltinnServiceOwnerApiService, _mockEntityRegistryService, _mockRequestContextService);
+            var errorList = await svc.ValidateRequirements(reqs, authRequest);
+
+            errorList.Should().BeEmpty();
+            svc.GetSkippedEvidenceCodes().Should().BeEmpty();
         }
 
         [TestMethod]

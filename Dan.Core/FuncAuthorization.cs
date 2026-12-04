@@ -69,6 +69,7 @@ public class FuncAuthorization
         {
             AccreditationId = Guid.NewGuid().ToString(),
             EvidenceCodes = evidenceCodes,
+            SkippedEvidenceCodes = new Dictionary<string, Requirement>(_authorizationRequestValidatorService.GetSkippedEvidenceCodes()),
             Requestor = authRequest.Requestor,
             RequestorParty = authRequest.RequestorParty,
             Subject = authRequest.Subject,

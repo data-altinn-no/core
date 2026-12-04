@@ -1,5 +1,6 @@
 ﻿using Dan.Common.Enums;
 using Dan.Common.Models;
+using Dan.Common.Telemetry;
 using Dan.Core.Config;
 using Dan.Core.Exceptions;
 using Dan.Core.Helpers;
@@ -286,6 +287,13 @@ public class RequirementValidationService : IRequirementValidationService
 
     private bool ValidateLegalBasis(LegalBasisRequirement req, AuthorizationRequest? authRequest, string evidenceCodeName)
     {
+        // The legal basis is part of the authorization request and is not stored on the accreditation, so it can
+        // only be checked when the accreditation is created
+        if (authRequest?.FromEvidenceHarvester == true)
+        {
+            return true;
+        }
+
         LegalBasis? selectedlegalBasis = authRequest?.LegalBasisList?.FirstOrDefault(legalBasis => legalBasis.Type.HasValue && req.ValidLegalBasisTypes.HasFlag(legalBasis.Type));
 
         if (selectedlegalBasis == null)
@@ -625,6 +633,7 @@ public class RequirementValidationService : IRequirementValidationService
 
     private void AddError(Requirement req, string error, string evidenceCodeName)
     {
-        if (req.FailureAction != FailureAction.Skip) _errors.Add($"{evidenceCodeName}: {error}");
+        // The errors are returned to the client and logged, so national identity numbers are masked as in Party.GetAsString
+        if (req.FailureAction != FailureAction.Skip) _errors.Add($"{evidenceCodeName}: {SsnRedactingProcessor.Mask(error)}");
     }
 }
