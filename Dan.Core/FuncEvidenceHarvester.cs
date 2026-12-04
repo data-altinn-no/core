@@ -70,7 +70,16 @@ namespace Dan.Core
             var authorizationRequest = GetAuthorizationRequest(accreditation);
             await _authorizationRequestValidatorService.Validate(authorizationRequest);
             var evidenceCodeForHarvest = accreditation.GetValidEvidenceCode(evidenceCodeName);
-            
+
+            // The validation only fails when no dataset in the accreditation can be given. A dataset with a requirement
+            // that is skipped rather than denied is left out of the validated request, and is not to be given here
+            if (_authorizationRequestValidatorService.GetSkippedEvidenceCodes()
+                .TryGetValue(evidenceCodeForHarvest.EvidenceCodeName, out var unmetRequirement))
+            {
+                throw new AuthorizationFailedException(
+                    $"{evidenceCodeForHarvest.EvidenceCodeName}: An authorization requirement is no longer met ({unmetRequirement.GetType().Name})");
+            }
+
             var response = req.CreateResponse(HttpStatusCode.OK);
             
             if (evidenceCodeForHarvest.Values.Any(x => x.ValueType == EvidenceValueType.Binary))

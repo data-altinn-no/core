@@ -270,7 +270,7 @@ namespace Dan.Core.Services
             {
                 if (ex is HttpRequestException || ex is TimeoutException)
                 {
-                    throw new ServiceNotAvailableException($"Failed to check consent status for AccreditationId={accreditation.AccreditationId}, Subject={accreditation.Subject}", ex);
+                    throw new ServiceNotAvailableException($"Failed to check consent status for AccreditationId={accreditation.AccreditationId}, Subject={accreditation.SubjectParty.GetAsString()}", ex);
                 }
 
                 throw;

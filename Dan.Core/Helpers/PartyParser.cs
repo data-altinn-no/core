@@ -1,4 +1,5 @@
 ﻿using Dan.Common.Models;
+using Dan.Common.Telemetry;
 
 namespace Dan.Core.Helpers;
 
@@ -39,7 +40,9 @@ public class PartyParser
                     safeSubject = partyIdentifier;
                 }
 
-                error = "Supplied non-structured identifier (" + safeSubject + ") failed to validate as a norwegian organization number or SSN";
+                // The error is returned to the client and logged. An identity number with a typing error still holds
+                // the date of birth and most of the personal number, so eleven digits are masked as in Party.GetAsString
+                error = "Supplied non-structured identifier (" + SsnRedactingProcessor.Mask(safeSubject) + ") failed to validate as a norwegian organization number or SSN";
             }
 
             return party;
