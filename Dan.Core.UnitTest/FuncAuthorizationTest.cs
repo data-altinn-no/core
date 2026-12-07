@@ -89,6 +89,19 @@ public class FuncAuthorizationTest
             .MustHaveHappenedOnceExactly();
     }
 
+    [TestMethod]
+    public async Task RunAsync_DoesNotLetTheClientSetFromEvidenceHarvester()
+    {
+        // The flag turns off the consent and legal basis checks, and is only to be set by the harvest function
+        var body = $$"""{"requestor":"{{Owner}}","subject":"974760673","fromEvidenceHarvester":true,"evidenceRequests":[{"evidenceCodeName":"{{KeptDataset}}"}]}""";
+
+        await CreateFunction().RunAsync(CreateRequest(body));
+
+        A.CallTo(() => _mockAuthorizationRequestValidatorService.Validate(
+                A<AuthorizationRequest>.That.Matches(r => r.Requestor == Owner && !r.FromEvidenceHarvester)))
+            .MustHaveHappenedOnceExactly();
+    }
+
     private FuncAuthorization CreateFunction()
     {
         return new FuncAuthorization(
@@ -104,8 +117,10 @@ public class FuncAuthorizationTest
     /// <summary>
     /// A POST request with a body the function can read, which needs the serializer of the worker
     /// </summary>
-    private static HttpRequestData CreateRequest()
+    private static HttpRequestData CreateRequest(string? body = null)
     {
+        body ??= $$"""{"requestor":"{{Owner}}","subject":"974760673","evidenceRequests":[{"evidenceCodeName":"{{KeptDataset}}"},{"evidenceCodeName":"{{SkippedDataset}}"}]}""";
+
         var services = new ServiceCollection();
         services.Configure<WorkerOptions>(options => options.Serializer = new NewtonsoftJsonObjectSerializer());
 
@@ -114,8 +129,7 @@ public class FuncAuthorizationTest
 
         var request = A.Fake<HttpRequestData>(options => options.WithArgumentsForConstructor([functionContext]));
         A.CallTo(() => request.Url).Returns(new Uri("https://localhost/api/authorization"));
-        A.CallTo(() => request.Body).Returns(new MemoryStream(Encoding.UTF8.GetBytes(
-            $$"""{"requestor":"{{Owner}}","subject":"974760673","evidenceRequests":[{"evidenceCodeName":"{{KeptDataset}}"},{"evidenceCodeName":"{{SkippedDataset}}"}]}""")));
+        A.CallTo(() => request.Body).Returns(new MemoryStream(Encoding.UTF8.GetBytes(body)));
 
         var response = A.Fake<HttpResponseData>(options => options.WithArgumentsForConstructor([functionContext]));
         response.Headers = new HttpHeadersCollection();

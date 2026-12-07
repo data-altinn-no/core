@@ -59,6 +59,13 @@ public class FuncAuthorization
         await _requestContextService.BuildRequestContext(req);
         var authRequest = await req.ReadFromJsonAsync<AuthorizationRequest>();
 
+        // The flag turns off the consent and legal basis checks, and removes the requirements that do not apply at
+        // harvest. It is part of the model the body is read into, so a value sent by the client is discarded
+        if (authRequest != null)
+        {
+            authRequest.FromEvidenceHarvester = false;
+        }
+
         await _authorizationRequestValidatorService.Validate(authRequest);
 
         authRequest = _authorizationRequestValidatorService.GetAuthorizationRequest()!;

@@ -30,18 +30,22 @@ public class PartyParser
             var party = ParseNativeNorwegianOrgNoOrSsn(partyIdentifier);
             if (party == null)
             {
+                // The error is returned to the client and logged. An identity number with a typing error still holds
+                // the date of birth and most of the personal number, so eleven digits are masked as in Party.GetAsString.
+                // This is done before the identifier is shortened, as the cut can go through the number
+                var maskedIdentifier = SsnRedactingProcessor.Mask(partyIdentifier)!;
+
                 string safeSubject;
-                if (partyIdentifier.Length > 20)
+                if (maskedIdentifier.Length > 20)
                 {
-                    safeSubject = partyIdentifier.Substring(0, 20) + "(...)";
+                    safeSubject = maskedIdentifier.Substring(0, 20) + "(...)";
                 }
                 else
                 {
-                    safeSubject = partyIdentifier;
+                    safeSubject = maskedIdentifier;
                 }
 
-                // The error is returned to the client and logged. An identity number with a typing error still holds
-                // the date of birth and most of the personal number, so eleven digits are masked as in Party.GetAsString
+                // Masked once more, since the cut can leave eleven digits of a longer number
                 error = "Supplied non-structured identifier (" + SsnRedactingProcessor.Mask(safeSubject) + ") failed to validate as a norwegian organization number or SSN";
             }
 

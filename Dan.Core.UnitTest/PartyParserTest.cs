@@ -33,6 +33,19 @@ public class PartyParserTest
     }
 
     [TestMethod]
+    // The identifier is cut after 20 characters, here in the middle of the number
+    [DataRow("xxxxxxxxxxxx06815298650", "(xxxxxxxxxxxx068152**(...))")]
+    // Twelve digits are not masked as an identity number, but the cut leaves eleven of them
+    [DataRow("xxxxxxxxx068152986501", "(xxxxxxxxx068152*****(...))")]
+    public void GetPartyFromIdentifier_ShowsNoMoreThanSixDigitsOfAnIdentityNumber_WhenTheIdentifierIsCut(string identifier, string expected)
+    {
+        var party = PartyParser.GetPartyFromIdentifier(identifier, out var error);
+
+        party.Should().BeNull();
+        error.Should().Contain(expected);
+    }
+
+    [TestMethod]
     [DataRow("99182582")]
     [DataRow("not-a-number")]
     public void GetPartyFromIdentifier_KeepsOtherIdentifiersInTheError(string identifier)
