@@ -75,8 +75,10 @@ var host = new HostBuilder()
     {
         // Traces, metrics and logs are exported to Application Insights through OpenTelemetry, with national identity
         // numbers masked. Shared with the plugins, see TelemetryExtensions in Dan.Common. Every log line is exported.
-        // Requests and dependencies are limited to this many operations per second in each instance, where an
-        // operation, such as a run of the pending consent sync, is kept or left out as a whole.
+        // Requests and dependencies of a function invocation follow the sampling decision of the Functions host,
+        // which is set with the OTEL_TRACES_SAMPLER and OTEL_TRACES_SAMPLER_ARG app settings and keeps everything by
+        // default. The rate here only applies to an operation that starts without a trace context from the host,
+        // and such an operation is kept or left out as a whole.
         services.AddDanOpenTelemetry(context.Configuration, maxTracesPerSecond: 5);
 
         DefaultAzureCredentialOptions options = new()

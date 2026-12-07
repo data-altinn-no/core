@@ -50,9 +50,10 @@ public static class TelemetryExtensions
     /// <summary>
     ///     Exports traces, metrics and logs to Azure Monitor/Application Insights through OpenTelemetry, with national
     ///     identity numbers masked. Log lines are never sampled, so every one is exported, including warnings, errors
-    ///     and logged exceptions. Requests and dependencies are all exported too unless
-    ///     <paramref name="maxTracesPerSecond"/> is given. Without a connection string or instrumentation key in
-    ///     configuration nothing is exported, which is the normal case in a local run.
+    ///     and logged exceptions. Requests and dependencies of a function invocation follow the sampling decision of
+    ///     the Functions host, which keeps everything unless the OTEL_TRACES_SAMPLER and OTEL_TRACES_SAMPLER_ARG app
+    ///     settings say otherwise. Without a connection string or instrumentation key in configuration nothing is
+    ///     exported, which is the normal case in a local run.
     /// </summary>
     /// <param name="services">The service collection</param>
     /// <param name="configuration">
@@ -60,7 +61,10 @@ public static class TelemetryExtensions
     /// </param>
     /// <param name="maxTracesPerSecond">
     ///     The number of operations per second, in each instance, that are exported with their requests and
-    ///     dependencies. An operation is kept or left out as a whole. Null, the default, exports every one.
+    ///     dependencies. An operation is kept or left out as a whole. Null, the default, exports every one. The rate
+    ///     only applies to an operation that starts without a trace context from the Functions host. It does not
+    ///     limit function invocations that the host has sampled, and an invocation the host left out is left out
+    ///     here as well.
     /// </param>
     /// <returns>The service collection for additional chaining</returns>
     public static IServiceCollection AddDanOpenTelemetry(
@@ -118,8 +122,14 @@ public static class TelemetryExtensions
                 // all telemetry is exported. Note: this is a deliberate change from the classic Application
                 // Insights SDK, which had adaptive sampling on by default in the worker. Expect higher
                 // ingestion volume. With a rate, the exporter keeps that many traces per second and leaves out
-                // the rest, each trace as a whole. Sampling in the Functions host is controlled separately by
-                // the OTEL_TRACES_SAMPLER and OTEL_TRACES_SAMPLER_ARG app settings.
+                // the rest, each trace as a whole, but only for a trace that starts in this process.
+                //
+                // A function invocation does not start here. The worker starts it as a child of the host's span,
+                // from a trace context that is not marked as remote, and the exporter's sampler returns the
+                // decision of such a parent before it applies the rate. The invocation and its dependencies are
+                // exported when the host sampled it, and left out when it did not. The host keeps everything by
+                // default. To limit the volume, set the app settings OTEL_TRACES_SAMPLER (microsoft.rate_limited
+                // or microsoft.fixed_percentage) and OTEL_TRACES_SAMPLER_ARG on the function app.
                 options.SamplingRatio = 1.0f;
                 options.TracesPerSecond = maxTracesPerSecond;
             })
