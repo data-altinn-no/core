@@ -552,6 +552,38 @@ namespace Dan.Core.UnitTest
             }
 
             [TestMethod]
+            public async Task TestGetJwt_MasksTheSubject_WhenMaskinportenCannotBeReached()
+            {
+                // A synthetic test number (the month is 81), not a real national identity number
+                const string personNumber = "06815298657";
+
+                A.CallTo(() => _mockTokenRequesterService.GetMaskinportenConsentToken(A<string>._, A<string>._, A<EvidenceCode>._))
+                    .Throws(new HttpRequestException("Connection refused"));
+
+                var consentService = new Altinn3ConsentService(
+                    TestHelpers.GetHttpClientMock("{}"),
+                    TestHelpers.GetHttpClientMock("[{}]"),
+                    _mockLogger,
+                    _mockDdCorrespondenceService,
+                    _mockEntityRegistryService,
+                    _mockAltinnServiceOwnerApiService,
+                    _mockRequestContextService,
+                    _mockTokenRequesterService);
+
+                var testAccreditation = GetAccreditation();
+                testAccreditation.Altinn3ConsentId = "consent-id-456";
+                testAccreditation.Subject = personNumber;
+                testAccreditation.SubjectParty = PartyParser.GetPartyFromIdentifier(personNumber, out _);
+                var evidenceCode = testAccreditation.EvidenceCodes.First();
+
+                var exception = await Assert.ThrowsAsync<ServiceNotAvailableException>(
+                    async () => await consentService.GetJwt(testAccreditation, evidenceCode));
+
+                Assert.Contains("068152*****", exception.Message);
+                Assert.DoesNotContain(personNumber, exception.Message);
+            }
+
+            [TestMethod]
             public void TestEvidenceCodeRequiresConsent_ReturnsTrue_WhenConsentRequirementExists()
             {
                 // Arrange
