@@ -51,7 +51,7 @@ jobs:
           mv polaris_issues.sarif "polaris_issues_${{ matrix.name }}.sarif"
 
       - name: Upload SARIF to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@c10b8064de6f491fea524254123dbe5e09572f13 # v4.35.1
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: ".github/tools/polaris_issues_${{ matrix.name }}.sarif" #Update path to script directory
           category: "polaris-${{ matrix.name }}"
