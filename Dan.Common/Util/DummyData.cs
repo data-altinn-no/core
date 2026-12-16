@@ -150,11 +150,8 @@ public static class DummyData
 
     private static int GetDigest(EvidenceValue ev, EvidenceHarvesterRequest? ehr)
     {
-        using (MD5 md5 = MD5.Create())
-        {
-            var serialized = JsonConvert.SerializeObject(ev) + JsonConvert.SerializeObject(ehr);
-            return BitConverter.ToInt32(md5.ComputeHash(Encoding.UTF8.GetBytes(serialized)), 0);
-        }
+        var serialized = JsonConvert.SerializeObject(ev) + JsonConvert.SerializeObject(ehr);
+        return BitConverter.ToInt32(SHA256.HashData(Encoding.UTF8.GetBytes(serialized)), 0);
     }
 
     private static string GetEntryFromDigest(int digest, string[] input)
