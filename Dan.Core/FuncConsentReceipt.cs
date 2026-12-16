@@ -83,7 +83,7 @@ namespace Dan.Core
                 return response;
             }
 
-            if (!ValidateHMac(accreditation, req.GetQueryParam("hmac")))
+            if (!accreditation.IsValidHmac(req.GetQueryParam("hmac")))
             {
                 var response = req.CreateHtmlResponse(HttpStatusCode.BadRequest, "Error.html", new { title = "Invalid request", message = "Invalid hmac", ebevisInfo = AboutInfo });
                 response.Headers.TryAddWithoutValidation("X-Consent-Success", "false");
@@ -180,20 +180,6 @@ namespace Dan.Core
 
             var result = await _entityRegistryService.Get(party.NorwegianOrganizationNumber);
             return result?.Name ?? party.NorwegianOrganizationNumber;
-        }
-
-        private static bool ValidateHMac(Accreditation accreditation, string? hmac)
-        {
-            foreach (var secret in Settings.ConsentValidationSecrets)
-            {
-                var hash = accreditation.GetHmac(secret);
-                if (hash == hmac)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         /// <summary>
