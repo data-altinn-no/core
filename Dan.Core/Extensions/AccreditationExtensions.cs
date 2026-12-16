@@ -45,6 +45,38 @@ public static class AccreditationExtensions
     }
 
     /// <summary>
+    /// Checks a HMAC received from a caller against the HMAC of the accreditation for each of the secrets.
+    /// The comparison takes the same time no matter how many characters are correct, and all secrets are
+    /// checked even if the first one matches, so the response time does not reveal how close a guess was.
+    /// </summary>
+    /// <param name="accreditation">The accreditation</param>
+    /// <param name="hmac">The HMAC to check, as returned by <see cref="GetHmac"/></param>
+    /// <param name="secrets">Optional secrets to override settings</param>
+    /// <returns>True if the HMAC matches for one of the secrets</returns>
+    public static bool IsValidHmac(this Accreditation accreditation, string? hmac, IEnumerable<string>? secrets = null)
+    {
+        if (string.IsNullOrEmpty(hmac))
+        {
+            return false;
+        }
+
+        secrets ??= Settings.ConsentValidationSecrets;
+
+        var received = System.Text.Encoding.UTF8.GetBytes(hmac);
+        var isValid = false;
+        foreach (var secret in secrets)
+        {
+            var expected = System.Text.Encoding.UTF8.GetBytes(accreditation.GetHmac(secret));
+
+            // FixedTimeEquals returns at once when the lengths differ. That only reveals the length of a
+            // SHA-256 hash, which is not secret.
+            isValid |= System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(expected, received);
+        }
+
+        return isValid;
+    }
+
+    /// <summary>
     /// Get an url for an accreditation
     /// </summary>
     /// <param name="accreditation">The accreditation</param>

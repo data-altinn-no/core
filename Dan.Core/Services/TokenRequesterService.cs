@@ -179,8 +179,7 @@ public class TokenRequesterService : ITokenRequesterService
 
     private string GetCacheKey(string scopes, string? consumerOrgNo, string? offeredby, string? evidenceCodeName)
     {
-        using var hash = MD5.Create();
-        var scopeDigest = string.Join("", hash.ComputeHash(Encoding.ASCII.GetBytes(scopes)).Select(x => x.ToString("x2")));
+        var scopeDigest = Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(scopes)));
         return "mpt_" + Settings.MaskinportenClientId + "_" + (consumerOrgNo ?? string.Empty) + "_" + (offeredby ?? string.Empty) + "_" + (evidenceCodeName ?? string.Empty) +  scopeDigest;
     }
 

@@ -98,6 +98,27 @@ public class FuncConsentReceiptTest
         Assert.Contains("<h1 class=\"receipt-title\">Fullmakt</h1>", body);
     }
 
+    [TestMethod]
+    [DataRow("0000000000000000000000000000000000000000000000000000000000000000", DisplayName = "wrong value")]
+    [DataRow("abc", DisplayName = "wrong length")]
+    public async Task Run_RejectsInvalidHmacWithoutRegisteringConsent(string hmac)
+    {
+        var accreditation = GetAccreditation(consentReference: "Sak 24/1234");
+        A.CallTo(() => _mockAccreditationRepository.GetAccreditationAsync(accreditation.AccreditationId, null))
+            .Returns(Task.FromResult(accreditation));
+
+        var func = new FuncConsentReceipt(_mockEntityRegistryService, _mockServiceContextService, _mockAccreditationRepository, new NullLoggerFactory());
+        var request = TestHelpers.CreateHttpRequestData(
+            $"https://localhost/api/consent/{accreditation.AccreditationId}?hmac={hmac}&status=OK");
+
+        var response = await func.Run(request, accreditation.AccreditationId);
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Invalid hmac", TestHelpers.ReadBody(response));
+        Assert.IsNull(accreditation.Altinn3ConsentStatus);
+        A.CallTo(() => _mockAccreditationRepository.UpdateAccreditationAsync(A<Accreditation>._)).MustNotHaveHappened();
+    }
+
     private static Accreditation GetAccreditation(string consentReference)
     {
         return new Accreditation
